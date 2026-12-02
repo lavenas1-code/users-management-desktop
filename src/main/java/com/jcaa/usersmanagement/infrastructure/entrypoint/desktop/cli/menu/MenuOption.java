@@ -15,6 +15,7 @@ public enum MenuOption {
   DELETE_USER(5, "Eliminar usuario"),
   LOGIN(6, "Iniciar sesión"),
   MANAGE_EMPLOYEES(7, "Gestionar empleados"),
+  PAYROLL_REPORTS(8, "Consultas y reportes de nómina"),
   EXIT(0, "Salir");
 
   private final int number;
