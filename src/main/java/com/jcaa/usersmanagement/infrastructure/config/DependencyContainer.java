@@ -26,12 +26,23 @@ import com.jcaa.usersmanagement.application.service.UpdateUserService;
 import com.jcaa.usersmanagement.infrastructure.adapter.email.JavaMailEmailSenderAdapter;
 import com.jcaa.usersmanagement.infrastructure.adapter.email.SmtpConfig;
 import com.jcaa.usersmanagement.infrastructure.adapter.persistence.config.DatabaseConfig;
-import com.jcaa.usersmanagement.infrastructure.adapter.persistence.config.DatabaseConnectionFactory;
 import com.jcaa.usersmanagement.infrastructure.adapter.persistence.repository.EmployeeRepositoryMySQL;
 import com.jcaa.usersmanagement.infrastructure.adapter.persistence.repository.UserRepositoryMySQL;
 import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.controller.EmployeeController;
 import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.controller.UserController;
 
+import com.jcaa.usersmanagement.application.service.PayrollReportQueryService;
+import com.jcaa.usersmanagement.application.service.ReportExportService;
+import com.jcaa.usersmanagement.application.service.ReportNotificationService;
+import com.jcaa.usersmanagement.application.port.out.ReportExportStrategy;
+import com.jcaa.usersmanagement.infrastructure.adapter.export.ExcelReportExportStrategy;
+import com.jcaa.usersmanagement.infrastructure.adapter.export.JsonReportExportStrategy;
+import com.jcaa.usersmanagement.infrastructure.adapter.export.PdfReportExportStrategy;
+import com.jcaa.usersmanagement.infrastructure.adapter.persistence.config.LazyConnectionProvider;
+import com.jcaa.usersmanagement.infrastructure.adapter.persistence.repository.PayrollQueryRepositoryJdbc;
+import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.controller.PayrollReportController;
+import java.nio.file.Path;
+import java.util.List;
 import java.sql.Connection;
 import jakarta.validation.Validator;
 
@@ -43,6 +54,10 @@ public final class DependencyContainer {
   private static final String DB_USER = "db.username";
   private static final String DB_PASSWORD = "db.password";
 
+  private static final String DB_SSL = "db.ssl";
+  private static final String REPORT_OUTPUT_DIR = "report.output.dir";
+  private static final String REPORT_NOTIFICATION_TO = "report.notification.to";
+
   private static final String SMTP_HOST = "smtp.host";
   private static final String SMTP_PORT = "smtp.port";
   private static final String SMTP_USER = "smtp.username";
@@ -52,6 +67,8 @@ public final class DependencyContainer {
 
   private final UserController userController;
   private final EmployeeController employeeController;
+  private final PayrollReportController payrollReportController;
+  private final String reportNotificationEmail;
 
   public DependencyContainer() {
     final AppProperties properties = new AppProperties();
@@ -104,6 +121,28 @@ public final class DependencyContainer {
             deleteEmployeeUseCase,
             getEmployeeByIdUseCase,
             getAllEmployeesUseCase);
+
+    // --- Consultas, exportación (Strategy) y notificación de reportes ---
+    final List<ReportExportStrategy> exportStrategies =
+        List.of(
+            new JsonReportExportStrategy(),
+            new ExcelReportExportStrategy(),
+            new PdfReportExportStrategy());
+    this.payrollReportController =
+        new PayrollReportController(
+            new PayrollReportQueryService(new PayrollQueryRepositoryJdbc(connection)),
+            new ReportExportService(
+                exportStrategies, Path.of(properties.getOrDefault(REPORT_OUTPUT_DIR, "reports"))),
+            new ReportNotificationService(emailSender));
+    this.reportNotificationEmail = properties.getOrDefault(REPORT_NOTIFICATION_TO, "").trim();
+  }
+
+  public PayrollReportController payrollReportController() {
+    return payrollReportController;
+  }
+
+  public String reportNotificationEmail() {
+    return reportNotificationEmail;
   }
 
   public UserController userController() {
@@ -121,8 +160,10 @@ public final class DependencyContainer {
             properties.getInt(DB_PORT),
             properties.get(DB_NAME),
             properties.get(DB_USER),
-            properties.get(DB_PASSWORD));
-    return DatabaseConnectionFactory.createConnection(config);
+            properties.get(DB_PASSWORD),
+            Boolean.parseBoolean(properties.getOrDefault(DB_SSL, "false")));
+    // Conexión perezosa: la app arranca aunque la base remota no responda.
+    return LazyConnectionProvider.create(config);
   }
 
   private static SmtpConfig buildSmtpConfig(final AppProperties properties) {

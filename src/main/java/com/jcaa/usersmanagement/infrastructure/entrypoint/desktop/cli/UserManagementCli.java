@@ -7,6 +7,7 @@ import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.cli.handler.Li
 import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.cli.handler.LoginHandler;
 import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.cli.handler.ManageEmployeesHandler;
 import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.cli.handler.OperationHandler;
+import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.cli.handler.PayrollReportsHandler;
 import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.cli.handler.UpdateUserHandler;
 import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.cli.io.ConsoleIO;
 import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.cli.io.UserResponsePrinter;
@@ -31,6 +32,7 @@ public final class UserManagementCli {
 
   private final UserController userController;
   private final EmployeeController employeeController;
+  private final PayrollReportsCli payrollReportsCli;
   private final ConsoleIO console;
 
   public void start() {
@@ -79,7 +81,9 @@ public final class UserManagementCli {
         MenuOption.DELETE_USER, new DeleteUserHandler(userController, console),
         MenuOption.LOGIN,       new LoginHandler(userController, console, printer),
         MenuOption.MANAGE_EMPLOYEES,
-            new ManageEmployeesHandler(new EmployeeManagementCli(employeeController, console)));
+            new ManageEmployeesHandler(new EmployeeManagementCli(employeeController, console)),
+        MenuOption.PAYROLL_REPORTS,
+            new PayrollReportsHandler(payrollReportsCli));
   }
 
   private void printMenu() {

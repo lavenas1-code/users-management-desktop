@@ -1,6 +1,7 @@
 package com.jcaa.usersmanagement;
 
 import com.jcaa.usersmanagement.infrastructure.config.DependencyContainer;
+import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.cli.PayrollReportsCli;
 import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.cli.UserManagementCli;
 import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.cli.io.ConsoleIO;
 import java.util.Scanner;
@@ -15,11 +16,17 @@ public final class Main {
     log.info("Iniciando el Sistema de Gestión de Usuarios...");
     final DependencyContainer container = new DependencyContainer();
     try (final Scanner scanner = new Scanner(System.in)) {
+      final ConsoleIO console = new ConsoleIO(scanner, System.out);
+      final PayrollReportsCli payrollReportsCli =
+          new PayrollReportsCli(
+              container.payrollReportController(), console, container.reportNotificationEmail());
       new UserManagementCli(
               container.userController(),
               container.employeeController(),
-              new ConsoleIO(scanner, System.out))
+              payrollReportsCli,
+              console)
           .start();
     }
+
   }
 }
